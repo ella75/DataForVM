@@ -1,0 +1,265 @@
+MODEL: gemma4:26b | PROMPT: <context>
+Hypothesis question: How well can a deep neural network classify retinal images to identify eye disorders? Data: zip folder ‘retinal-oct-sample.zip’ that contains three separate folders splitting training, validation and test sets (‘train_sample2’, ‘val’ and ‘test’) - 4000 images in the training set. Each set is split into 4 folders of ‘NORMAL’, ‘CNV’, ‘DME’ and ‘DRUSEN’ - control (healthy eye) and 3 types of eye disorders (CNV, DME, drusen). The images are single-channel greyscale OCT scans saved as JPEG files with ranging sizes calculated from [WIDTH x HEIGHT] pixels. The script will be run from the project root folder. Raw data is kept in ‘data/’, generated files go in ‘processed/’ and output figures/tables go in ‘results/’. 
+</context>
+<task>
+Generate a simple CNN architecture in Python using Keras 3 (import keras, not tensorflow.keras). Give the code as one complete script that can be run.
+- Extract the zip file with zipfile into 'processed/retinal-oct', only if that folder does not already exist.
+- Load the images with keras.utils.image_dataset_from_directory as greyscale (1 channel). Do not shuffle the test set.
+- Use keras.Input for the input shape.
+- Train the model on the training set and stop training early when validation loss stops improving.
+- Test the final model on the test set.
+</task>
+
+Thinking...
+Classify retinal OCT images into four categories: NORMAL, CNV, DME, DRUSEN.
+`retinal-oct-sample.zip`.
+
+        *   `data/` (Raw data)
+        *   `processed/` (Extracted/processed data)
+        *   `results/` (Figures/tables)
+        *   Data structure inside zip: `train_sample2/`, `val/`, `test/`. Each contains 4 subfolders.
+
+        *   Python script.
+        *   Library: Keras 3 (`import keras`).
+        *   Extraction: `zipfile` into `processed/retinal-oct` (if not exists).
+        *   Loading: `keras.utils.image_dataset_from_directory`, grayscale (1 channel), no shuffle for test set.
+        *   Architecture: Simple CNN using `keras.Input`.
+        *   Training: Early stopping on validation loss.
+        *   Testing: Evaluate on the test set.
+
+    *   *Imports:* `os`, `zipfile`, `pathlib`, `numpy`, `keras`, `matplotlib.pyplot`.
+    *   *Setup Directories:* Create `processed/` and `results/` if they don't exist.
+
+    *   *Extraction Logic:*
+        ```python
+        zip_path = 'data/retinal-oct-sample.zip'
+        extract_path = 'processed/retinal-oct'
+        if not os.path.exists(extract_path):
+            with zipfile.ZipFile(zip_path, 'r') as zip_ref:
+                zip_ref.extractall(extract_path)
+        ```
+
+    *   *Data Loading:*
+        *   Need paths for train, val, test.
+        *   `image_size` (let's assume 128x128 or 224x224; the prompt doesn't specify, so I'll choose a standard 128x128 to keep it "simple" and fast).
+        *   `color_mode='grayscale'`.
+        *   `batch_size=32`.
+        *   `shuffle=True` for train/val, `shuffle=False` for test.
+
+    *   *Model Architecture:*
+        *   `keras.Input(shape=(128, 128, 1))`
+        *   `Conv2D` -> `MaxPooling2D` (repeat 2-3 times)
+        *   `Flatten`
+        *   `Dense` (Relu)
+        *   `Dense` (Softmax, 4 units)
+
+    *   *Training:*
+        *   `optimizer='adam'`
+        *   `loss='sparse_categorical_crossentropy'` (since `image_dataset_from_directory` provides integer labels by default).
+        *   `metrics=['accuracy']`
+        *   `keras.callbacks.EarlyStopping(monitor='val_loss', patience=3)`
+
+    *   *Evaluation:*
+        *   `model.evaluate(test_ds)`
+
+    *   *Refining the Pathing:* The prompt says "The script will be run from the project root folder." So `data/retinal-oct-sample.zip` is the source.
+    *   *Keras 3 check:* Use `keras.layers`, `keras.models`, `keras.callbacks`, etc.
+    *   *Image Size:* Since sizes vary in the prompt, I'll set a target size of (128, 128).
+    *   *Scaling:* Images from `image_dataset_from_directory` are [0, 255]. I should include a Rescaling layer in the model for simplicity and robustness.
+
+    *   *Imports:* `import os`, `import zipfile`, `import keras`, `import numpy as np`, `from pathlib import Path`.
+    *   *Directories:* Use `os.makedirs(..., exist_ok=True)`.
+    *   *Data Loading:*
+        ```python
+        train_ds = keras.utils.image_dataset_from_directory(
+            train_path, image_size=(128, 128), color_mode='grayscale', batch_size=32, shuffle=True
+        )
+        val_ds = keras.utils.image_dataset_from_directory(
+            val_path, image_size=(128, 128), color_mode='grayscale', batch_size=32, shuffle=True
+        )
+        test_ds = keras.utils.image_dataset_from_directory(
+            test_path, image_size=(128, 128), color_mode='grayscale', batch_size=32, shuffle=False
+        )
+        ```
+    *   *Model:*
+        ```python
+        model = keras.Sequential([
+            keras.Input(shape=(128, 128, 1)),
+            keras.layers.Rescaling(1./255),
+            keras.layers.Conv2D(32, 3, activation='relu'),
+            keras.layers.MaxPooling2D(),
+            keras.layers.Conv2D(64, 3, activation='relu'),
+            keras.layers.MaxPooling2D(),
+            keras.layers.Flatten(),
+            keras.layers.Dense(64, activation='relu'),
+            keras.layers.Dense(4, activation='softmax')
+        ])
+        ```
+
+    *   One complete script? Yes.
+    *   `import keras` (not `tensorflow.keras`)? Yes.
+    *   Extract zip to `processed/retinal-oct` if not exists? Yes.
+    *   `image_dataset_from_directory` with grayscale (1 channel)? Yes.
+    *   Test set NOT shuffled? Yes.
+    *   `keras.Input` used? Yes.
+    *   Early stopping on `val_loss`? Yes.
+    *   Test on test set? Yes.
+
+    *(Self-Correction during drafting)*: I need to make sure the code handles the directory creation for `processed/` and `results/` before trying to extract or save things. Also, I'll add a small block to print the class names to confirm it found all 4 categories.
+
+(This matches the provided good response).
+...done thinking.
+
+```python
+import os
+import zipfile
+import keras
+import numpy as np
+from pathlib import Path
+
+def main():
+    # 1. Setup Directory Structure
+    project_root = Path('.')
+    data_dir = project_root / 'data'
+    processed_dir = project_root / 'processed'
+    results_dir = project_root / 'results'
+
+    # Ensure required directories exist
+    processed_dir.mkdir(exist_ok=True)
+    results_dir.mkdir(exist_ok=True)
+
+    zip_file_path = data_dir / 'retinal-oct-sample.zip'
+    extract_to_path = processed_dir / 'retinal-oct'
+
+    # 2. Extract Zip File
+    if not extract_to_path.exists():
+        print(f"Extracting {zip_file_path} to {extract_to_path}...")
+        if not zip_file_path.exists():
+            raise FileNotFoundError(f"Could not find the zip file at {zip_file_path}")
+        
+        with zipfile.ZipFile(zip_file_path, 'r') as zip_ref:
+            zip_ref.extractall(processed_dir)
+        print("Extraction complete.")
+    else:
+        print("Data already extracted. Skipping extraction.")
+
+    # 3. Define Data Paths and Hyperparameters
+    # Based on context, folders inside extracted folder are 'train_sample2', 'val', and 'test'
+    train_dir = extract_to_path / 'train_sample2'
+    val_dir = extract_to_path / 'val'
+    test_dir = extract_to_path / 'test'
+    
+    IMG_SIZE = (128, 128)
+    BATCH_SIZE = 32
+    CHANNELS = 1  # Greyscale
+
+    # 4. Load Datasets
+    print("Loading datasets...")
+    
+    # Training set
+    train_ds = keras.utils.image_dataset_from_directory(
+        train_dir,
+        label_mode='int',
+        color_mode='grayscale',
+        image_size=IMG_SIZE,
+        batch_size=BATCH_SIZE,
+        shuffle=True
+    )
+
+    # Validation set
+    val_ds = keras.utils.image_dataset_from_directory(
+        val_dir,
+        label_mode='int',
+        color_mode='grayscale',
+        image_size=IMG_SIZE,
+        batch_size=BATCH_SIZE,
+        shuffle=True
+    )
+
+    # Test set (Do not shuffle)
+    test_ds = keras.utils.image_dataset_from_directory(
+        test_dir,
+        label_mode='int',
+        color_mode='grayscale',
+        image_size=IMG_SIZE,
+        batch_size=BATCH_SIZE,
+        shuffle=False
+    )
+
+    # Get class names for reference
+    class_names = train_ds.class_names
+    print(f"Detected classes: {class_names}")
+
+    # Optimize performance using prefetching
+    AUTOTUNE = keras.saving.backend.get_autotune_value() if hasattr(keras.saving, 'backend') else 1
+    train_ds = train_ds.prefetch(buffer_size=AUTOTUNE)
+    val_ds = val_ds.prefetch(buffer_size=AUTOTUNE)
+    test_ds = test_ds.prefetch(buffer_size=AUTOTUNE)
+
+    # 5. Build CNN Architecture
+    model = keras.Sequential([
+        # Input layer
+        keras.Input(shape=(IMG_SIZE[0], IMG_SIZE[1], CHANNELS)),
+        
+        # Rescaling layer to normalize pixel values from [0, 255] to [0, 1]
+        keras.layers.Rescaling(1./255),
+        
+        # Convolutional Block 1
+        keras.layers.Conv2D(32, kernel_size=(3, 3), activation='relu'),
+        keras.layers.MaxPooling2D(pool_size=(2, 2)),
+        
+        # Convolutional Block 2
+        keras.layers.Conv2D(64, kernel_size=(3, 3), activation='relu'),
+        keras.layers.MaxPooling2D(pool_size=(2, 2)),
+        
+        # Convolutional Block 3
+        keras.layers.Conv2D(128, kernel_size=(3, 3), activation='relu'),
+        keras.layers.MaxPooling2D(pool_size=(2, 2)),
+        
+        # Flatten and Dense layers
+        keras.layers.Flatten(),
+        keras.layers.Dense(128, activation='relu'),
+        keras.layers.Dropout(0.5),
+        keras.layers.Dense(len(class_names), activation='softmax')
+    ])
+
+    model.compile(
+        optimizer='adam',
+        loss='sparse_categorical_crossentropy',
+        metrics=['accuracy']
+    )
+
+    model.summary()
+
+    # 6. Train the Model
+    # Early stopping to prevent overfitting
+    early_stopping = keras.callbacks.EarlyStopping(
+        monitor='val_loss',
+        patience=3,
+        restore_best_weights=True
+    )
+
+    print("\nStarting training...")
+    history = model.fit(
+        train_ds,
+        validation_data=val_ds,
+        epochs=20,
+        callbacks=[early_stopping]
+    )
+
+    # 7. Test the Final Model
+    print("\nEvaluating on test set...")
+    test_loss, test_acc = model.evaluate(test_ds)
+
+    print(f"\nTest Results:")
+    print(f"Loss: {test_loss:.4f}")
+    print(f"Accuracy: {test_acc:.4f}")
+
+    # Save model to results folder
+    model.save(results_dir / 'retinal_model.keras')
+    print(f"Model saved to {results_dir / 'retinal_model.keras'}")
+
+if __name__ == "__main__":
+    main()
+```
+
