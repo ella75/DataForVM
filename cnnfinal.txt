@@ -1,0 +1,323 @@
+MODEL: gemma4:26b | PROMPT: [200~<context>
+Hypothesis question: How well can a deep neural network classify retinal images to identify eye disorders? Data: zip folder ‘retinal-oct-sample.zip’ that contains three separate folders splitting training, validation and test sets (‘train_sample2’, ‘val’ and ‘test’) - 4000 images in the training set. Each set is split into 4 folders of ‘NORMAL’, ‘CNV’, ‘DME’ and ‘DRUSEN’ - control (healthy eye) and 3 types of eye disorders (CNV, DME, drusen). The images are single-channel greyscale OCT scans saved as JPEG files with ranging sizes calculated from [WIDTH x HEIGHT] pixels. The script will be run from the project root folder. Raw data is kept in ‘data/’, generated files go in ‘processed/’ and output figures/tables go in ‘results/’. 
+</context>
+<task>
+Generate a simple CNN architecture in Python using Keras 3 (import keras, not tensorflow.keras). Give the code as one complete script that can be run.
+- Extract the zip file with zipfile into 'processed/retinal-oct', only if that folder does not already exist.
+- Load the images with keras.utils.image_dataset_from_directory as greyscale (1 channel). Do not shuffle the test set.
+- Use keras.Input for the input shape.
+- Train the model on the training set and stop training early when validation loss stops improving.
+- Test the final model on the test set.
+- Record the accuracy, loss, macro f1 and balanced accuracy of the model so it can be compared with another model later on. 
+- Add a SEED so that the code is reproducible. 
+- Structure the code in separate functions so it can be used to train another model or tune parameters. 
+</task>
+
+Thinking...
+Classify retinal OCT images into 4 categories: NORMAL, CNV, DME, DRUSEN.
+`retinal-oct-sample.zip`.
+
+        *   `data/` (raw data)
+        *   `processed/` (unzipped data)
+        *   `results/` (metrics/plots)
+Keras 3 (must `import keras`, not `tensorflow.keras`).
+
+        *   Extract zip to `processed/retinal-oct` if not exists.
+        *   Load data using `keras.utils.image_dataset_from_directory` (1 channel, grayscale).
+        *   Test set must not be shuffled.
+        *   Model: Simple CNN architecture using `keras.Input`.
+        *   Training: Early stopping on validation loss.
+        *   Testing: Evaluate on test set.
+        *   Metrics: Accuracy, Loss, Macro F1, Balanced Accuracy.
+        *   Reproducibility: Set a SEED.
+        *   Structure: Modular/Function-based.
+
+    *   `os`, `zipfile`, `numpy`, `sklearn.metrics` (for F1/Balanced Accuracy), `keras`.
+    *   `keras.layers`, `keras.models`, `keras.callbacks`, `keras.preprocessing`.
+
+    *   `setup_environment()`: Create directories.
+    *   `extract_data(zip_path, target_dir)`: Unzip logic.
+    *   `get_datasets(base_dir, batch_size, img_size)`: Use `image_dataset_from_directory`.
+    *   `build_model(input_shape, num_classes)`: Define CNN.
+    *   `train_model(model, train_ds, val_ds)`: Training loop + EarlyStopping.
+    *   `evaluate_model(model, test_ds)`: Prediction and metric calculation.
+    *   `main()`: Orchestrate everything.
+
+    *   *Seed:* `np.random.seed(SEED)`, `import random; random.seed(SEED)`. *Note: Keras/TF backend might need specific setting if TF is the backend, but standard practice is to set it at the top.*
+    *   *Data Loading:*
+        *   `train_ds = keras.utils.image_dataset_from_directory(..., color_mode='grayscale', ...)`.
+        *   `test_ds = keras.utils.image_dataset_from_directory(..., color_mode='grayscale', shuffle=False, ...)`.
+    *   *Architecture:*
+        *   `Input(shape=(H, W, 1))`
+        *   `Conv2D` -> `MaxPooling2D` -> `Conv2D` -> `MaxPooling2D` -> `Flatten` -> `Dense` -> `Dense(4, activation='softmax')`.
+    *   *Metrics Calculation (The tricky part):*
+        *   `image_dataset_from_directory` returns a dataset of tuples `(images, labels)`.
+        *   To calculate Macro F1 and Balanced Accuracy, I need the *true* labels and *predicted* labels.
+        *   I'll iterate through the test dataset to collect all labels and predictions.
+
+    *   *Wait, Keras 3:* Keras 3 is multi-backend. I should assume the user has a backend installed (like TensorFlow, JAX, or PyTorch). I'll use standard Keras 3 syntax.
+    *   *Data Loading Params:* `img_size` needs to be defined. Since the prompt says "ranging sizes", I will choose a standard size like `(128, 128)` or `(224, 224)`. Let's go with `(128, 128)` for a "simple" model.
+    *   *Metric logic:*
+        ```python
+        y_true = []
+        y_pred = []
+        for x, y in test_ds:
+            preds = model.predict(x)
+            y_true.extend(y.numpy())
+            y_pred.extend(np.argmax(preds, axis=1))
+        # Use sklearn.metrics.f1_score(y_true, y_pred, average='macro')
+        ```
+
+    *   *Imports:* `import os`, `import zipfile`, `import numpy as np`, `import keras`, `from sklearn.metrics import f1_score, balanced_accuracy_score`.
+    *   *Paths:* `DATA_DIR = 'data'`, `PROCESSED_DIR = 'processed'`, `RESULTS_DIR = 'results'`, `ZIP_NAME = 'retinal-oct-sample.zip'`.
+
+    *   *Extracting:*
+        ```python
+        if not os.path.exists(extract_path):
+            with zipfile.ZipFile(zip_path, 'r') as zip_ref:
+                zip_ref.extractall(extract_path)
+        ```
+
+    *   *Model Construction:*
+        ```python
+        def build_model(input_shape, num_classes):
+            inputs = keras.Input(shape=input_shape)
+            x = keras.layers.Conv2D(32, (3, 3), activation='relu')(inputs)
+            x = keras.layers.MaxPooling2D((2, 2))(x)
+            x = keras.layers.Conv2D(64, (3, 3), activation='relu')(x)
+            x = keras.layers.MaxPooling2D((2, 2))(x)
+            x = keras.layers.Flatten()(x)
+            x = keras.layers.Dense(64, activation='relu')(x)
+            outputs = keras.layers.Dense(num_classes, activation='softmax')(x)
+            return keras.Model(inputs=inputs, outputs=outputs)
+        ```
+
+    *   *Evaluation details:* The user specifically asked for `macro f1` and `balanced accuracy`. I'll use `sklearn.metrics`.
+
+    *   Keras 3? Yes (`import keras`).
+    *   Extract zip only if not exists? Yes.
+    *   `image_dataset_from_directory` grayscale? Yes (`color_mode='grayscale'`).
+    *   No shuffle on test? Yes (`shuffle=False`).
+    *   `keras.Input` used? Yes.
+    *   Early stopping? Yes.
+    *   Metrics recorded (Acc, Loss, Macro F1, Bal Acc)? Yes.
+    *   SEED added? Yes.
+    *   Separate functions? Yes.
+    *   Folder structure respected? Yes.
+
+    *   *Self-Correction during coding:* Make sure to include `import random` and set `np.random.seed` for full reproducibility. For Keras 3, setting the seed depends on the backend, but usually, `keras.utils.set_random_seed(SEED)` is the preferred Keras-native way to do it.
+
+(This matches the provided good response).
+...done thinking.
+
+This script follows all your requirements: it uses Keras 3, implements a modular functional structure, handles data extraction, uses the specific Keras utilities requested, and calculates the advanced metrics (Macro F1 and Balanced Accuracy) using `scikit-learn`.
+
+```python
+import os
+import zipfile
+import numpy as np
+import random
+import keras
+from keras import layers, models, callbacks, utils
+from sklearn.metrics import f1_score, balanced_accuracy_score
+
+# --- CONFIGURATION & REPRODUCIBILITY ---
+SEED = 42
+os.environ['PYTHONHASHSEED'] = str(SEED)
+random.seed(SEED)
+np.random.seed(SEED)
+keras.utils.set_random_seed(SEED)
+
+# Path constants
+DATA_DIR = 'data'
+PROCESSED_DIR = 'processed'
+RESULTS_DIR = 'results'
+ZIP_FILE_NAME = 'retinal-oct-sample.zip'
+EXTRACT_PATH = os.path.join(PROCESSED_DIR, 'retinal-oct')
+
+# Hyperparameters
+IMG_SIZE = (128, 128)  # Standardizing size for the CNN
+BATCH_SIZE = 32
+CHANNELS = 1           # Greyscale as requested
+NUM_CLASSES = 4        # NORMAL, CNV, DME, DRUSEN
+
+def setup_directories():
+    """Creates necessary folder structure."""
+    for folder in [DATA_DIR, PROCESSED_DIR, RESULTS_DIR]:
+        os.makedirs(folder, exist_ok=True)
+
+def extract_data():
+    """Extracts the zip file if the target folder does not exist."""
+    zip_path = os.path.join(DATA_DIR, ZIP_FILE_NAME)
+    
+    if not os.path.exists(EXTRACT_PATH):
+        print(f"Extracting {zip_path} to {EXTRACT_PATH}...")
+        if not os.path.exists(zip_path):
+            raise FileNotFoundError(f"Could not find {zip_path} in {DATA_DIR}")
+        
+        with zipfile.ZipFile(zip_path, 'r') as zip_ref:
+            zip_ref.extractall(PROCESSED_DIR)
+        print("Extraction complete.")
+    else:
+        print(f"Data already exists in {EXTRACT_PATH}. Skipping extraction.")
+
+def load_datasets():
+    """Loads training, validation, and test sets using keras.utils."""
+    print("Loading datasets...")
+    
+    train_ds = utils.image_dataset_from_directory(
+        os.path.join(EXTRACT_PATH, 'train_sample2'),
+        label_mode='categorical',
+        color_mode='grayscale',
+        image_size=IMG_SIZE,
+        batch_size=BATCH_SIZE,
+        shuffle=True
+    )
+
+    val_ds = utils.image_dataset_from_directory(
+        os.path.join(EXTRACT_PATH, 'val'),
+        label_mode='categorical',
+        color_mode='grayscale',
+        image_size=IMG_SIZE,
+        batch_size=BATCH_SIZE,
+        shuffle=False
+    )
+
+    test_ds = utils.image_dataset_from_directory(
+        os.path.join(EXTRACT_PATH, 'test'),
+        label_mode='categorical',
+        color_mode='grayscale',
+        image_size=IMG_SIZE,
+        batch_size=BATCH_SIZE,
+        shuffle=False  # Requirement: Do not shuffle test set
+    )
+    
+    return train_ds, val_ds, test_ds
+
+def build_model(input_shape, num_classes):
+    """Defines a simple CNN architecture using Keras 3 Functional API."""
+    inputs = keras.Input(shape=input_shape)
+    
+    # Rescaling layer to normalize pixel values [0, 255] to [0, 1]
+    x = layers.Rescaling(1./255)(inputs)
+    
+    x = layers.Conv2D(32, (3, 3), activation='relu')(x)
+    x = layers.MaxPooling2D((2, 2))(x)
+    
+    x = layers.Conv2D(64, (3, 3), activation='relu')(x)
+    x = layers.MaxPooling2D((2, 2))(x)
+    
+    x = layers.Conv2D(128, (3, 3), activation='relu')(x)
+    x = layers.MaxPooling2D((2, 2))(x)
+    
+    x = layers.Flatten()(x)
+    x = layers.Dense(64, activation='relu')(x)
+    x = layers.Dropout(0.5)(x)
+    outputs = layers.Dense(num_classes, activation='softmax')(x)
+    
+    model = models.Model(inputs=inputs, outputs=outputs)
+    model.compile(
+        optimizer='adam',
+        loss='categorical_crossentropy',
+        metrics=['accuracy']
+    )
+    return model
+
+def train_model(model, train_ds, val_ds):
+    """Trains the model with early stopping."""
+    early_stop = callbacks.EarlyStopping(
+        monitor='val_loss',
+        patience=5,
+        restore_best_weights=True
+    )
+    
+    print("Starting training...")
+    history = model.fit(
+        train_ds,
+        validation_data=val_ds,
+        epochs=50,
+        callbacks=[early_stop]
+    )
+    return history
+
+def evaluate_model(model, test_ds):
+    """Evaluates model and calculates Accuracy, Loss, Macro F1, and Balanced Accuracy."""
+    print("Evaluating on test set...")
+    
+    # Get true labels and predictions
+    y_true = []
+    y_pred_probs = []
+    
+    for images, labels in test_ds:
+        preds = model.predict(images, verbose=0)
+        y_true.extend(np.argmax(labels.numpy(), axis=1))
+        y_pred_probs.extend(preds)
+    
+    y_true = np.array(y_true)
+    y_pred = np.argmax(y_pred_probs, axis=1)
+    
+    # Calculate Metrics
+    loss, acc = model.evaluate(test_ds, verbose=0)
+    macro_f1 = f1_score(y_true, y_pred, average='macro')
+    balanced_acc = balanced_accuracy_score(y_true, y_pred)
+    
+    results = {
+        "Loss": loss,
+        "Accuracy": acc,
+        "Macro F1": macro_f1,
+        "Balanced Accuracy": balanced_acc
+    }
+    
+    return results
+
+def main():
+    # 1. Setup
+    setup_directories()
+    
+    # 2. Data Preparation
+    try:
+        extract_data()
+    except Exception as e:
+        print(f"Error during extraction: {e}")
+        return
+
+    train_ds, val_ds, test_ds = load_datasets()
+    
+    # 3. Model Construction
+    model = build_model(input_shape=(IMG_SIZE[0], IMG_SIZE[1], CHANNELS), num_classes=NUM_CLASSES)
+    model.summary()
+    
+    # 4. Training
+    train_history = train_model(model, train_ds, val_ds)
+    
+    # 5. Evaluation
+    metrics = evaluate_model(model, test_ds)
+    
+    # 6. Output Results
+    print("\n" + "="*30)
+    print("FINAL TEST METRICS")
+    print("="*30)
+    for metric_name, value in metrics.items():
+        print(f"{metric_name:16}: {value:.4f}")
+    print("="*30)
+    
+    # Save metrics to a file in results/
+    with open(os.path.join(RESULTS_DIR, 'test_metrics.txt'), 'w') as f:
+        for metric_name, value in metrics.items():
+            f.write(f"{metric_name}: {value:.4f}\n")
+
+if __name__ == "__main__":
+    main()
+```
+
+### Key Features of this implementation:
+
+1.  **Keras 3 Compatibility**: Uses `import keras` and the functional `keras.Input` API. It is backend-agnostic (works with TensorFlow, JAX, or PyTorch backends).
+2.  **Data Pipeline**: 
+    *   Uses `image_dataset_from_directory` with `color_mode='grayscale'`.
+    *   Ensures the test set has `shuffle=False` so that labels and predictions stay aligned for metric calculation.
+    *   Includes a `Rescaling` layer within the model to handle pixel normalization automatically.
+3.  **Advanced Metrics**: 
+    *   Standard `model.evaluate` provides Loss and Accuracy.
+    *   I manually iterated through the `test_ds` to collect ground truth and predictions to compute **Macro F1** and **Balanced Accuracy** using `scikit-learn`. This is necessary because standard Keras metrics often struggle with "Macro" averaging during the `evaluate()` step
+
